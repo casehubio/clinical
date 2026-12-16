@@ -29,7 +29,7 @@ import static org.mockito.Mockito.when;
  *
  * <p>Uses @InjectMock instead of @TestProfile + @Alternative — the profile approach
  * caused getEnabledAlternatives() to replace quarkus.arc.selected-alternatives globally,
- * deactivating MemoryPlanItemStore and breaking other test CDI wiring (clinical#55).
+ * deactivating MemoryPlanModelStore and breaking other test CDI wiring (clinical#55).
  */
 @QuarkusTest
 class IrbCommitteePolicySpiTest {

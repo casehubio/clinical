@@ -7,7 +7,7 @@ import io.casehub.clinical.api.model.RegulatorySubmissionStatus;
 import io.casehub.clinical.api.model.SusarOversightStatus;
 import io.casehub.clinical.entity.AdverseEvent;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.neocortex.memory.cbr.FeatureValue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,12 +24,12 @@ import static org.mockito.Mockito.when;
 
 class AeTrajectoryBuilderTest {
 
-    private PlanItemStore planItemStore;
+    private PlanModelStore planItemStore;
     private AeTrajectoryBuilder builder;
 
     @BeforeEach
     void setUp() {
-        planItemStore = mock(PlanItemStore.class);
+        planItemStore = mock(PlanModelStore.class);
         builder       = new AeTrajectoryBuilder(planItemStore, null);
         builder.setGradeHistoryFinder(id -> java.util.List.of());}
 

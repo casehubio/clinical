@@ -6,7 +6,7 @@ import io.casehub.clinical.api.model.*;
 import io.casehub.clinical.entity.*;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.internal.model.TargetType;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.neocortex.memory.cbr.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,7 +22,7 @@ class ClinicalCaseOutcomeObserverTest {
 
     private ClinicalCbrService cbrService;
     private CbrRecordStore store;
-    private PlanItemStore planItemStore;
+    private PlanModelStore planItemStore;
     private ClinicalScopeResolver scopeResolver;
     private ClinicalCaseOutcomeObserver observer;
 
@@ -30,7 +30,7 @@ class ClinicalCaseOutcomeObserverTest {
     void setUp() {
         cbrService = mock(ClinicalCbrService.class);
         store = mock(CbrRecordStore.class);
-        planItemStore = mock(PlanItemStore.class);
+        planItemStore = mock(PlanModelStore.class);
         scopeResolver = mock(ClinicalScopeResolver.class);
         when(scopeResolver.forAdverseEvent(any())).thenReturn(java.util.Optional.of(io.casehub.platform.api.path.Path.of("trial-1", "site-1", "patient-1")));
         AeTrajectoryBuilder trajectoryBuilder = mock(AeTrajectoryBuilder.class);

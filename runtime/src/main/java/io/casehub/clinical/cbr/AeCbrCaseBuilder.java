@@ -5,7 +5,7 @@ import io.casehub.clinical.entity.ClinicalTrial;
 import io.casehub.clinical.entity.PatientEnrollment;
 import io.casehub.clinical.entity.TrialSite;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.neocortex.cognitive.Confidence;
 import io.casehub.neocortex.memory.cbr.FeatureValue;
 import io.casehub.neocortex.memory.cbr.CbrFeatureRecord;
@@ -32,7 +32,7 @@ public class AeCbrCaseBuilder {
 
     private final ClinicalCbrService cbrService;
     private final ClinicalScopeResolver scopeResolver;
-    private final PlanItemStore planItemStore;
+    private final PlanModelStore planItemStore;
     private final AeTrajectoryBuilder trajectoryBuilder;
     private final io.casehub.ledger.api.spi.ActorTrustScoreRepository trustScoreRepository;
     private final jakarta.persistence.EntityManager em;
@@ -40,7 +40,7 @@ public class AeCbrCaseBuilder {
     @Inject
     public AeCbrCaseBuilder(ClinicalCbrService cbrService,
                             ClinicalScopeResolver scopeResolver,
-                            PlanItemStore planItemStore,
+                            PlanModelStore planItemStore,
                             AeTrajectoryBuilder trajectoryBuilder,
                             io.casehub.ledger.api.spi.ActorTrustScoreRepository trustScoreRepository,
                             jakarta.persistence.EntityManager em) {

@@ -7,7 +7,7 @@ import io.casehub.clinical.entity.AdverseEvent;
 import io.casehub.clinical.entity.ClinicalTrial;
 import io.casehub.clinical.entity.PatientEnrollment;
 import io.casehub.clinical.entity.TrialSite;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.neocortex.memory.cbr.FeatureValue;
 import io.casehub.neocortex.memory.cbr.CbrFeatureRecord;
 import io.casehub.platform.api.path.Path;
@@ -29,7 +29,7 @@ class AeCbrCaseBuilderTest {
 
     private ClinicalCbrService cbrService;
     private ClinicalScopeResolver scopeResolver;
-    private PlanItemStore planItemStore;
+    private PlanModelStore planItemStore;
     private AeTrajectoryBuilder trajectoryBuilder;
     private io.casehub.ledger.api.spi.ActorTrustScoreRepository trustScoreRepository;
     private AeCbrCaseBuilder builder;
@@ -43,7 +43,7 @@ class AeCbrCaseBuilderTest {
     void setUp() {
         cbrService = mock(ClinicalCbrService.class);
         scopeResolver = mock(ClinicalScopeResolver.class);
-        planItemStore = mock(PlanItemStore.class);
+        planItemStore = mock(PlanModelStore.class);
         trajectoryBuilder = mock(AeTrajectoryBuilder.class);
         trustScoreRepository = mock(io.casehub.ledger.api.spi.ActorTrustScoreRepository.class);
 

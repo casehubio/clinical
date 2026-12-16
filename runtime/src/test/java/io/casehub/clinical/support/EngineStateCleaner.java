@@ -3,7 +3,7 @@ package io.casehub.clinical.support;
 import io.casehub.api.model.CaseStatus;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.persistence.memory.InMemoryCaseInstanceRepository;
-import io.casehub.engine.persistence.memory.InMemoryPlanItemStore;
+import io.casehub.engine.persistence.memory.InMemoryPlanModelStore;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
@@ -20,7 +20,7 @@ public class EngineStateCleaner {
     @Inject
     CaseInstanceCache              caseInstanceCache;
     @Inject
-    InMemoryPlanItemStore          planItemStore;
+    InMemoryPlanModelStore          planItemStore;
     @Inject
     InMemoryCaseInstanceRepository caseInstanceRepository;
     @Inject
@@ -56,7 +56,7 @@ public class EngineStateCleaner {
      *
      * After cancellation, clears the store and plan items — safe because cancelled
      * cases won't re-evaluate bindings (unlike RUNNING cases, which would flood the
-     * Vert.x event loop with retried capability provisioning on PlanItemStore clear).
+     * Vert.x event loop with retried capability provisioning on PlanModelStore clear).
      */
     public void cancelAllAndClear() {
         var allCases = caseInstanceCache.getAll();

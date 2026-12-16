@@ -5,7 +5,7 @@ import io.casehub.clinical.api.model.RegulatorySubmissionStatus;
 import io.casehub.clinical.api.model.SusarOversightStatus;
 import io.casehub.clinical.entity.AdverseEvent;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.neocortex.memory.cbr.FeatureValue;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -20,7 +20,7 @@ import java.util.UUID;
 @ApplicationScoped
 public class AeTrajectoryBuilder {
 
-    private final PlanItemStore planItemStore;
+    private final PlanModelStore planItemStore;
     private final jakarta.persistence.EntityManager em;
     private       java.util.function.Function<UUID, java.util.List<io.casehub.clinical.entity.AeGradeChange>> gradeHistoryFinder;
 
@@ -30,7 +30,7 @@ public class AeTrajectoryBuilder {
 
 
     @Inject
-    public AeTrajectoryBuilder(PlanItemStore planItemStore, jakarta.persistence.EntityManager em) {
+    public AeTrajectoryBuilder(PlanModelStore planItemStore, jakarta.persistence.EntityManager em) {
         this.planItemStore = planItemStore;
         this.em = em;
         this.gradeHistoryFinder = aeId -> em.createNamedQuery("AeGradeChange.findByAdverseEventId", io.casehub.clinical.entity.AeGradeChange.class).setParameter("aeId", aeId).getResultList();

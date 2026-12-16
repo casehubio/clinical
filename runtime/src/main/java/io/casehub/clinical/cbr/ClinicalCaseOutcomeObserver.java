@@ -8,7 +8,7 @@ import io.casehub.clinical.entity.ClinicalTrial;
 import io.casehub.clinical.entity.PatientEnrollment;
 import io.casehub.clinical.entity.TrialSite;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.neocortex.memory.cbr.CbrRecordStore;
 import io.casehub.neocortex.memory.cbr.CbrOutcome;
 import io.casehub.neocortex.memory.cbr.FeatureValue;
@@ -35,7 +35,7 @@ public class ClinicalCaseOutcomeObserver implements CaseOutcomeObserver {
 
     private final ClinicalCbrService cbrService;
     private final CbrRecordStore store;
-    private final PlanItemStore planItemStore;
+    private final PlanModelStore planItemStore;
     private final ClinicalScopeResolver scopeResolver;
     private final EntityManager em;
     private EntityResolver entityResolver;
@@ -45,7 +45,7 @@ public class ClinicalCaseOutcomeObserver implements CaseOutcomeObserver {
     @Inject
     public ClinicalCaseOutcomeObserver(ClinicalCbrService cbrService,
                                        CbrRecordStore store,
-                                       PlanItemStore planItemStore,
+                                       PlanModelStore planItemStore,
                                        AeTrajectoryBuilder trajectoryBuilder,
                                        ClinicalScopeResolver scopeResolver,
                                        EntityManager em,
