@@ -3,7 +3,7 @@ package io.casehub.clinical.narrative;
 import io.casehub.agency.summarisation.EventStreamBus;
 import io.casehub.agency.perception.narrative.DecisionNarrativePipeline;
 import io.casehub.agency.perception.narrative.DecisionSignal;
-import io.casehub.platform.agent.AgentProvider;
+import dev.langchain4j.model.chat.ChatModel;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 
@@ -12,8 +12,8 @@ public class NarrativeCdiProducer {
 
     @Produces
     @ApplicationScoped
-    DecisionNarrativePipeline pipeline(AgentProvider agentProvider) {
-        return new DecisionNarrativePipeline(agentProvider);
+    DecisionNarrativePipeline pipeline(ChatModel chatModel) {
+        return new DecisionNarrativePipeline(chatModel);
     }
 
     @Produces
