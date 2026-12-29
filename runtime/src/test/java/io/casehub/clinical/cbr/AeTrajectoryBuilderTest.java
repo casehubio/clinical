@@ -1,6 +1,6 @@
 package io.casehub.clinical.cbr;
 
-import io.casehub.api.model.TaskStatus;
+import io.casehub.api.model.coordination.TaskStatus;
 import io.casehub.clinical.api.model.AeEscalationStatus;
 import io.casehub.clinical.api.model.CtcaeGrade;
 import io.casehub.clinical.api.model.RegulatorySubmissionStatus;
