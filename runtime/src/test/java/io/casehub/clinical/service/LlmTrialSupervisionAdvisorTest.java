@@ -4,9 +4,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.casehub.clinical.agent.ClinicalAgentSupport;
 import io.casehub.clinical.api.spi.SupervisionAssessment;
 import io.casehub.clinical.api.spi.TrialSupervisionContext;
-import io.casehub.platform.agent.AgentEvent;
+import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.model.chat.ChatModel;
-import io.smallrye.mutiny.Multi;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.TokenUsage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -19,14 +21,14 @@ import static org.mockito.Mockito.*;
 
 class LlmTrialSupervisionAdvisorTest {
 
-    private AgentProvider agentProvider;
+    private ChatModel chatModel;
     private LlmTrialSupervisionAdvisor advisor;
 
     @BeforeEach
     void setup() {
-        agentProvider = mock(ChatModel.class);
+        chatModel = mock(ChatModel.class);
         @SuppressWarnings("unchecked") jakarta.enterprise.event.Event<io.casehub.clinical.agent.ModelSelectionEvent> mockModelEvent = mock(jakarta.enterprise.event.Event.class);
-        var support = new ClinicalAgentSupport(agentProvider, new ObjectMapper(), mock(ClinicalCascadeBroadcaster.class), mock(io.casehub.platform.api.model.ModelRegistry.class), mockModelEvent);
+        var support = new ClinicalAgentSupport(chatModel, new ObjectMapper(), mock(ClinicalCascadeBroadcaster.class), mock(io.casehub.platform.api.model.ModelRegistry.class), mockModelEvent);
         advisor = new LlmTrialSupervisionAdvisor(support);
     }
 
@@ -41,9 +43,8 @@ class LlmTrialSupervisionAdvisorTest {
                 {"overallHealth":"WATCH","findings":[{"findingType":"enrollment_lag","affectedSites":["site-3"],\
                 "severity":"MODERATE","narrative":"Site 3 at 40% of target","recommendedAction":"Increase recruitment"}],\
                 "summary":"One site lagging enrollment target"}""";
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta(json),
-                new AgentEvent.InvocationComplete(300, 150, 0, 0, 0, 0.008, 3000L, 2800L, "sess-1", 1, false, null, null)));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from(json)).tokenUsage(new TokenUsage(300, 150)).build());
 
         SupervisionAssessment result = advisor.assess(sampleContext());
 
@@ -55,9 +56,8 @@ class LlmTrialSupervisionAdvisorTest {
 
     @Test
     void malformedJson_returnsFallback() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta("I need more data"),
-                new AgentEvent.InvocationComplete(100, 50, 0, 0, 0, null, 1000L, 900L, "sess-2", 1, false, null, null)));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from("I need more data")).tokenUsage(new TokenUsage(100, 50)).build());
 
         SupervisionAssessment result = advisor.assess(sampleContext());
 
@@ -67,7 +67,8 @@ class LlmTrialSupervisionAdvisorTest {
 
     @Test
     void emptyResponse_returnsFallback() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().empty());
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from("")).tokenUsage(new TokenUsage(0, 0)).build());
 
         SupervisionAssessment result = advisor.assess(sampleContext());
 
@@ -77,8 +78,7 @@ class LlmTrialSupervisionAdvisorTest {
 
     @Test
     void llmException_returnsFallback() {
-        when(agentProvider.invoke(any())).thenReturn(
-                Multi.createFrom().failure(new RuntimeException("timeout")));
+        when(chatModel.chat(any(ChatRequest.class))).thenThrow(new RuntimeException("timeout"));
 
         SupervisionAssessment result = advisor.assess(sampleContext());
 

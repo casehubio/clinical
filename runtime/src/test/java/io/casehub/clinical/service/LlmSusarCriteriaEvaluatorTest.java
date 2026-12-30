@@ -2,11 +2,13 @@ package io.casehub.clinical.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.casehub.clinical.agent.ClinicalAgentSupport;
-import io.casehub.platform.agent.AgentEvent;
+import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.TokenUsage;
 import io.casehub.worker.api.WorkerOutcome;
 import io.casehub.worker.api.WorkerResult;
-import io.smallrye.mutiny.Multi;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -19,14 +21,14 @@ import static org.mockito.Mockito.*;
 
 class LlmSusarCriteriaEvaluatorTest {
 
-    private AgentProvider agentProvider;
+    private ChatModel chatModel;
     private LlmSusarCriteriaEvaluator evaluator;
 
     @BeforeEach
     void setup() {
-        agentProvider = mock(ChatModel.class);
+        chatModel = mock(ChatModel.class);
         @SuppressWarnings("unchecked") jakarta.enterprise.event.Event<io.casehub.clinical.agent.ModelSelectionEvent> mockModelEvent = mock(jakarta.enterprise.event.Event.class);
-        var support = new ClinicalAgentSupport(agentProvider, new ObjectMapper(), mock(ClinicalCascadeBroadcaster.class), mock(io.casehub.platform.api.model.ModelRegistry.class), mockModelEvent);
+        var support = new ClinicalAgentSupport(chatModel, new ObjectMapper(), mock(ClinicalCascadeBroadcaster.class), mock(io.casehub.platform.api.model.ModelRegistry.class), mockModelEvent);
         evaluator = new LlmSusarCriteriaEvaluator(support);
     }
 
@@ -34,9 +36,8 @@ class LlmSusarCriteriaEvaluatorTest {
     void susarRequired_returnsWorkerResultWithPlannedAction() {
         String json = """
                 {"susarRequired":true,"causalityAssessment":"probable","expectednessAssessment":"unexpected","reasoning":"temporal relationship, dose-response","confidence":0.85}""";
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta(json),
-                new AgentEvent.InvocationComplete(200, 100, 0, 0, 0, 0.005, 2000L, 1800L, "sess-1", 1, false, null, null)));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from(json)).tokenUsage(new TokenUsage(200, 100)).build());
 
         Map<String, Object> context = Map.of("aeId", UUID.randomUUID().toString());
         WorkerResult<Map<String, Object>> result = evaluator.apply(context);
@@ -53,9 +54,8 @@ class LlmSusarCriteriaEvaluatorTest {
     void susarNotRequired_returnsWorkerResultWithoutPlannedAction() {
         String json = """
                 {"susarRequired":false,"causalityAssessment":"unrelated","expectednessAssessment":"expected","reasoning":"known side effect","confidence":0.92}""";
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta(json),
-                new AgentEvent.InvocationComplete(200, 100, 0, 0, 0, 0.005, 2000L, 1800L, "sess-2", 1, false, null, null)));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from(json)).tokenUsage(new TokenUsage(200, 100)).build());
 
         Map<String, Object> context = Map.of("aeId", UUID.randomUUID().toString());
         WorkerResult<Map<String, Object>> result = evaluator.apply(context);
@@ -68,8 +68,7 @@ class LlmSusarCriteriaEvaluatorTest {
 
     @Test
     void llmFailure_returnsFallbackSusarRequired() {
-        when(agentProvider.invoke(any())).thenReturn(
-                Multi.createFrom().failure(new RuntimeException("connection failed")));
+        when(chatModel.chat(any(ChatRequest.class))).thenThrow(new RuntimeException("connection failed"));
 
         Map<String, Object> context = Map.of("aeId", UUID.randomUUID().toString());
         WorkerResult<Map<String, Object>> result = evaluator.apply(context);
@@ -82,9 +81,8 @@ class LlmSusarCriteriaEvaluatorTest {
 
     @Test
     void malformedJson_returnsFallbackSusarRequired() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta("I cannot assess this AE properly"),
-                new AgentEvent.InvocationComplete(100, 50, 0, 0, 0, null, 1000L, 900L, "sess-4", 1, false, null, null)));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from("I cannot assess this AE properly")).tokenUsage(new TokenUsage(100, 50)).build());
 
         Map<String, Object> context = Map.of("aeId", UUID.randomUUID().toString());
         WorkerResult<Map<String, Object>> result = evaluator.apply(context);
@@ -103,10 +101,8 @@ class LlmSusarCriteriaEvaluatorTest {
     }
 
     @Test
-    void invocationCompleteIsError_returnsFallbackSusarRequired() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta("{\"susarRequired\":false}"),
-                new AgentEvent.InvocationComplete(100, 50, 0, 0, 0, null, 1000L, 900L, "sess-err", 1, true, null, null)));
+    void chatException_returnsFallbackSusarRequired() {
+        when(chatModel.chat(any(ChatRequest.class))).thenThrow(new RuntimeException("model error"));
 
         Map<String, Object> context = Map.of("aeId", UUID.randomUUID().toString());
         WorkerResult<Map<String, Object>> result = evaluator.apply(context);

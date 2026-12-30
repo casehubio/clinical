@@ -22,14 +22,14 @@ import static org.mockito.Mockito.*;
 
 class LlmSafetySignalAnalyzerTest {
 
-    private AgentProvider agentProvider;
+    private ChatModel chatModel;
     private LlmSafetySignalAnalyzer analyzer;
 
     @BeforeEach
     void setup() {
-        agentProvider = mock(ChatModel.class);
+        chatModel = mock(ChatModel.class);
         @SuppressWarnings("unchecked") jakarta.enterprise.event.Event<io.casehub.clinical.agent.ModelSelectionEvent> mockModelEvent = mock(jakarta.enterprise.event.Event.class);
-        var support = new ClinicalAgentSupport(agentProvider, new ObjectMapper(), mock(ClinicalCascadeBroadcaster.class), mock(io.casehub.platform.api.model.ModelRegistry.class), mockModelEvent);
+        var support = new ClinicalAgentSupport(chatModel, new ObjectMapper(), mock(ClinicalCascadeBroadcaster.class), mock(io.casehub.platform.api.model.ModelRegistry.class), mockModelEvent);
         analyzer = new LlmSafetySignalAnalyzer(support);
     }
 
@@ -48,9 +48,8 @@ class LlmSafetySignalAnalyzerTest {
                 {"signals":[{"signalType":"GRADE_THRESHOLD","severity":"MODERATE","affectedSites":["site-1","site-2"],\
                 "narrative":"Elevated nausea rate across sites","recommendedAction":"Continue monitoring"}],\
                 "overallAssessment":"Moderate concern — monitoring recommended","additionalPatterns":["Temporal clustering in week 3"]}""";
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta(json),
-                new AgentEvent.InvocationComplete(300, 150, 0, 0, 0, 0.008, 3000L, 2800L, "sess-1", 1, false, null, null)));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from(json)).tokenUsage(new TokenUsage(300, 150)).build());
 
         SignalAnalysis result = analyzer.analyze(sampleContext());
 
@@ -64,9 +63,8 @@ class LlmSafetySignalAnalyzerTest {
 
     @Test
     void malformedJson_returnsFlagForReviewFallback() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta("Cannot analyze these signals"),
-                new AgentEvent.InvocationComplete(100, 50, 0, 0, 0, null, 1000L, 900L, "sess-2", 1, false, null, null)));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from("Cannot analyze these signals")).tokenUsage(new TokenUsage(100, 50)).build());
 
         SignalAnalysis result = analyzer.analyze(sampleContext());
 
@@ -77,7 +75,8 @@ class LlmSafetySignalAnalyzerTest {
 
     @Test
     void emptyResponse_returnsFallback() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().empty());
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from("")).tokenUsage(new TokenUsage(0, 0)).build());
 
         SignalAnalysis result = analyzer.analyze(sampleContext());
 
@@ -87,8 +86,7 @@ class LlmSafetySignalAnalyzerTest {
 
     @Test
     void llmException_returnsFallback() {
-        when(agentProvider.invoke(any())).thenReturn(
-                Multi.createFrom().failure(new RuntimeException("timeout")));
+        when(chatModel.chat(any(ChatRequest.class))).thenThrow(new RuntimeException("timeout"));
 
         SignalAnalysis result = analyzer.analyze(sampleContext());
 
