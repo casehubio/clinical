@@ -12,14 +12,14 @@ import io.casehub.clinical.entity.ClinicalTrial;
 import io.casehub.clinical.entity.PatientEnrollment;
 import io.casehub.clinical.entity.ProtocolAmendment;
 import io.casehub.clinical.entity.TrialSite;
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSessionConfig;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.platform.testing.FixedCurrentPrincipal;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
-import io.smallrye.mutiny.Multi;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,7 +44,7 @@ class ProtocolAmendmentAdvisorIntegrationTest {
 
     @Inject ProtocolAmendmentAdvisor advisor;
     @Inject FixedCurrentPrincipal principal;
-    @InjectMock AgentProvider agentProvider;
+    @InjectMock ChatModel chatModel;
 
     private UUID trialId;
 
@@ -94,9 +94,8 @@ class ProtocolAmendmentAdvisorIntegrationTest {
         ae.tenantId = principal.tenancyId();
         em.persist(ae);
 
-        when(agentProvider.invoke(any(AgentSessionConfig.class)))
-                .thenReturn(Multi.createFrom().item(
-                        new AgentEvent.TextDelta("{\"recommendation\": \"REFER_TO_DSMB\", \"reasoning\": \"Grade 4 AE present\"}")));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from("{\"recommendation\": \"REFER_TO_DSMB\", \"reasoning\": \"Grade 4 AE present\"}")).build());
     }
 
     @Test
@@ -122,9 +121,12 @@ class ProtocolAmendmentAdvisorIntegrationTest {
 
         advisor.advise(ctx);
 
-        ArgumentCaptor<AgentSessionConfig> captor = ArgumentCaptor.forClass(AgentSessionConfig.class);
-        verify(agentProvider).invoke(captor.capture());
-        String userPrompt = captor.getValue().userPrompt();
+        ArgumentCaptor<ChatRequest> captor = ArgumentCaptor.forClass(ChatRequest.class);
+        verify(chatModel).chat(captor.capture());
+        String userPrompt = captor.getValue().messages().stream()
+                .filter(m -> m instanceof dev.langchain4j.data.message.UserMessage)
+                .map(m -> ((dev.langchain4j.data.message.UserMessage) m).singleText())
+                .findFirst().orElse("");
         assertThat(userPrompt).contains("Change primary endpoint");
         assertThat(userPrompt).contains("PHASE_III");
         assertThat(userPrompt).contains("1");

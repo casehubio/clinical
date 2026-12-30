@@ -1,13 +1,14 @@
 package io.casehub.clinical.service;
 
 import io.casehub.clinical.api.ClinicalGroups;
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.platform.testing.FixedCurrentPrincipal;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
-import io.smallrye.mutiny.Multi;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,13 +23,12 @@ class SusarAgentIntegrationTest {
 
     @Inject SusarEvaluatorFunction evaluatorFunction;
     @Inject FixedCurrentPrincipal principal;
-    @InjectMock AgentProvider agentProvider;
+    @InjectMock ChatModel chatModel;
 
     @BeforeEach
     void setup() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta("{\"susarRequired\":true,\"causalityAssessment\":\"probable\",\"expectednessAssessment\":\"unexpected\",\"reasoning\":\"test\",\"confidence\":0.9}"),
-                new AgentEvent.InvocationComplete(10, 20, 0, 0, 0, 0.001, 500L, 400L, "sess-1", 1, false, null, null)));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from("{\"susarRequired\":true,\"causalityAssessment\":\"probable\",\"expectednessAssessment\":\"unexpected\",\"reasoning\":\"test\",\"confidence\":0.9}")).build());
     }
 
     @Test

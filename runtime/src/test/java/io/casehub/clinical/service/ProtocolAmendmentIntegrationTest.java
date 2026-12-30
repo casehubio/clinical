@@ -7,14 +7,14 @@ import io.casehub.clinical.ledger.ProtocolAmendmentLedgerEntry;
 import io.casehub.clinical.support.EngineStateCleaner;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.ledger.api.spi.LedgerEntryRepository;
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSessionConfig;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.platform.testing.FixedCurrentPrincipal;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
-import io.smallrye.mutiny.Multi;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,16 +44,15 @@ class ProtocolAmendmentIntegrationTest {
     @Inject FixedCurrentPrincipal principal;
     @Inject
             jakarta.persistence.EntityManager em;
-    @InjectMock AgentProvider agentProvider;
+    @InjectMock ChatModel chatModel;
 
 
     UUID trialId;
 
     @BeforeEach
     void setup() {
-        when(agentProvider.invoke(any(AgentSessionConfig.class)))
-            .thenReturn(Multi.createFrom().item(
-                new AgentEvent.TextDelta("{\"recommendation\": \"PROCEED\", \"reasoning\": \"Test stub\"}")));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from("{\"recommendation\": \"PROCEED\", \"reasoning\": \"Test stub\"}")).build());
         engineStateCleaner.cancelAllAndClear();
         persistTestData();
     }

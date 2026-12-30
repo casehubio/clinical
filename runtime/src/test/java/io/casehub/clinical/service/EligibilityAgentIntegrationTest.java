@@ -2,13 +2,14 @@ package io.casehub.clinical.service;
 
 import io.casehub.clinical.api.ClinicalGroups;
 import io.casehub.clinical.api.spi.EligibilityCriteriaEvaluator;
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.platform.testing.FixedCurrentPrincipal;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
-import io.smallrye.mutiny.Multi;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,13 +28,12 @@ class EligibilityAgentIntegrationTest {
 
     @Inject EligibilityCriteriaEvaluator evaluator;
     @Inject FixedCurrentPrincipal principal;
-    @InjectMock AgentProvider agentProvider;
+    @InjectMock ChatModel chatModel;
 
     @BeforeEach
     void setup() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta("{\"criteria\":[{\"criterionId\":\"criterion-0\",\"met\":true,\"marginal\":false,\"reasoning\":\"ok\"}]}"),
-                new AgentEvent.InvocationComplete(10, 20, 0, 0, 0, 0.001, 500L, 400L, "sess-1", 1, false, null, null)));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from("{\"criteria\":[{\"criterionId\":\"criterion-0\",\"met\":true,\"marginal\":false,\"reasoning\":\"ok\"}]}")).build());
     }
 
     @Test
@@ -59,9 +59,8 @@ class EligibilityAgentIntegrationTest {
 
     @Test
     void evaluateAndScreen_llmReturnsMarginal_triggersIrbPath() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta("{\"criteria\":[{\"criterionId\":\"criterion-0\",\"met\":false,\"marginal\":true,\"reasoning\":\"borderline\"}]}"),
-                new AgentEvent.InvocationComplete(10, 20, 0, 0, 0, 0.001, 500L, 400L, "sess-2", 1, false, null, null)));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from("{\"criteria\":[{\"criterionId\":\"criterion-0\",\"met\":false,\"marginal\":true,\"reasoning\":\"borderline\"}]}")).build());
 
         UUID[] ids = createTrialSitePatient();
         UUID trialId = ids[0], siteId = ids[1], enrollmentId = ids[2];
