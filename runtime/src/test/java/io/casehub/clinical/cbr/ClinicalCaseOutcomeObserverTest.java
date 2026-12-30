@@ -1,6 +1,6 @@
 package io.casehub.clinical.cbr;
 
-import io.casehub.api.model.TaskStatus;
+import io.casehub.api.model.coordination.TaskStatus;
 import io.casehub.api.spi.CaseOutcomeEvent;
 import io.casehub.clinical.api.model.*;
 import io.casehub.clinical.entity.*;
