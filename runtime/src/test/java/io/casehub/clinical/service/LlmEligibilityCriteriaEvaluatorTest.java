@@ -7,9 +7,11 @@ import io.casehub.clinical.entity.ConcomitantMedication;
 import io.casehub.clinical.entity.LabResult;
 import io.casehub.clinical.entity.PatientEnrollment;
 import io.casehub.clinical.entity.VitalSign;
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
-import io.smallrye.mutiny.Multi;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.TokenUsage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -23,14 +25,14 @@ import static org.mockito.Mockito.*;
 
 class LlmEligibilityCriteriaEvaluatorTest {
 
-    private AgentProvider agentProvider;
+    private ChatModel chatModel;
     private LlmEligibilityCriteriaEvaluator evaluator;
 
     @BeforeEach
     void setup() {
-        agentProvider = mock(AgentProvider.class);
+        chatModel = mock(ChatModel.class);
         @SuppressWarnings("unchecked") jakarta.enterprise.event.Event<io.casehub.clinical.agent.ModelSelectionEvent> mockModelEvent = mock(jakarta.enterprise.event.Event.class);
-        var support = new ClinicalAgentSupport(agentProvider, new ObjectMapper(), mock(ClinicalCascadeBroadcaster.class), mock(io.casehub.platform.api.model.ModelRegistry.class), mockModelEvent);
+        var support = new ClinicalAgentSupport(chatModel, new ObjectMapper(), mock(ClinicalCascadeBroadcaster.class), mock(io.casehub.platform.api.model.ModelRegistry.class), mockModelEvent);
         evaluator = new LlmEligibilityCriteriaEvaluator(support);
     }
 
@@ -41,9 +43,8 @@ class LlmEligibilityCriteriaEvaluatorTest {
                     {"criterionId":"criterion-0","met":true,"marginal":false,"reasoning":"Age 45 meets 18-65 range"},
                     {"criterionId":"criterion-1","met":false,"marginal":true,"reasoning":"ECOG 2 borderline for 0-1 requirement"}
                 ]}""";
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta(json),
-                new AgentEvent.InvocationComplete(100, 50, 0, 0, 0, 0.002, 1000L, 900L, "sess-1", 1, false, null, null)));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from(json)).tokenUsage(new TokenUsage(100, 50)).build());
 
         List<CriterionResult> results = evaluator.evaluate(
                 UUID.randomUUID(), "default",
@@ -60,9 +61,8 @@ class LlmEligibilityCriteriaEvaluatorTest {
 
     @Test
     void malformedJson_returnsAllMarginalFallback() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta("I cannot evaluate this patient"),
-                new AgentEvent.InvocationComplete(50, 30, 0, 0, 0, null, 500L, 400L, "sess-2", 1, false, null, null)));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from("I cannot evaluate this patient")).tokenUsage(new TokenUsage(50, 30)).build());
 
         List<CriterionResult> results = evaluator.evaluate(
                 UUID.randomUUID(), "default",
@@ -75,7 +75,8 @@ class LlmEligibilityCriteriaEvaluatorTest {
 
     @Test
     void emptyResponse_returnsAllMarginalFallback() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().empty());
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from("")).build());
 
         List<CriterionResult> results = evaluator.evaluate(
                 UUID.randomUUID(), "default",
@@ -87,8 +88,8 @@ class LlmEligibilityCriteriaEvaluatorTest {
 
     @Test
     void llmException_returnsAllMarginalFallback() {
-        when(agentProvider.invoke(any())).thenReturn(
-                Multi.createFrom().failure(new RuntimeException("connection timeout")));
+        when(chatModel.chat(any(ChatRequest.class))).thenThrow(
+                new RuntimeException("connection timeout"));
 
         List<CriterionResult> results = evaluator.evaluate(
                 UUID.randomUUID(), "default",
@@ -99,30 +100,15 @@ class LlmEligibilityCriteriaEvaluatorTest {
     }
 
     @Test
-    void invocationCompleteIsError_returnsAllMarginalFallback() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta("{\"criteria\":[{\"criterionId\":\"c-0\",\"met\":true,\"marginal\":false,\"reasoning\":\"ok\"}]}"),
-                new AgentEvent.InvocationComplete(50, 30, 0, 0, 0, null, 500L, 400L, "sess-err", 1, true, null, null)));
-
-        List<CriterionResult> results = evaluator.evaluate(
-                UUID.randomUUID(), "default",
-                List.of("Age 18-65"));
-
-        assertEquals(1, results.size());
-        assertTrue(results.get(0).marginal());
-    }
-
-    @Test
     void usesEligibilityConfigKey() {
         String json = "{\"criteria\":[{\"criterionId\":\"c-0\",\"met\":true,\"marginal\":false,\"reasoning\":\"ok\"}]}";
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta(json),
-                new AgentEvent.InvocationComplete(50, 30, 0, 0, 0, null, 500L, 400L, "sess-3", 1, false, null, null)));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from(json)).tokenUsage(new TokenUsage(50, 30)).build());
 
         evaluator.evaluate(UUID.randomUUID(), "default", List.of("Age 18-65"));
 
-        var captor = ArgumentCaptor.forClass(io.casehub.platform.agent.AgentSessionConfig.class);
-        verify(agentProvider).invoke(captor.capture());
+        var captor = ArgumentCaptor.forClass(ChatRequest.class);
+        verify(chatModel).chat(captor.capture());
         assertNotNull(captor.getValue());
     }
 }

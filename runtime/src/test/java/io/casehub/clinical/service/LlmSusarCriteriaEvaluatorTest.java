@@ -3,7 +3,7 @@ package io.casehub.clinical.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.casehub.clinical.agent.ClinicalAgentSupport;
 import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
+import dev.langchain4j.model.chat.ChatModel;
 import io.casehub.worker.api.WorkerOutcome;
 import io.casehub.worker.api.WorkerResult;
 import io.smallrye.mutiny.Multi;
@@ -24,7 +24,7 @@ class LlmSusarCriteriaEvaluatorTest {
 
     @BeforeEach
     void setup() {
-        agentProvider = mock(AgentProvider.class);
+        agentProvider = mock(ChatModel.class);
         @SuppressWarnings("unchecked") jakarta.enterprise.event.Event<io.casehub.clinical.agent.ModelSelectionEvent> mockModelEvent = mock(jakarta.enterprise.event.Event.class);
         var support = new ClinicalAgentSupport(agentProvider, new ObjectMapper(), mock(ClinicalCascadeBroadcaster.class), mock(io.casehub.platform.api.model.ModelRegistry.class), mockModelEvent);
         evaluator = new LlmSusarCriteriaEvaluator(support);

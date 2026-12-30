@@ -1,10 +1,11 @@
 package io.casehub.clinical.agent;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSessionConfig;
-import io.smallrye.mutiny.Multi;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.TokenUsage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -17,24 +18,30 @@ import static org.mockito.Mockito.*;
 
 class ClinicalAgentSupportTest {
 
-    private AgentProvider agentProvider;
+    private ChatModel chatModel;
     private ClinicalAgentSupport support;
 
     record TestResponse(String value, int count) {}
 
     @BeforeEach
     void setup() {
-        agentProvider = mock(AgentProvider.class);
+        chatModel = mock(ChatModel.class);
         @SuppressWarnings("unchecked")
         Event<ModelSelectionEvent> mockEvent = mock(Event.class);
-        support = new ClinicalAgentSupport(agentProvider, new ObjectMapper(), mock(io.casehub.clinical.service.ClinicalCascadeBroadcaster.class), mock(io.casehub.platform.api.model.ModelRegistry.class), mockEvent);
+        support = new ClinicalAgentSupport(chatModel, new ObjectMapper(), mock(io.casehub.clinical.service.ClinicalCascadeBroadcaster.class), mock(io.casehub.platform.api.model.ModelRegistry.class), mockEvent);
+    }
+
+    private static ChatResponse chatResponse(String text, int inputTokens, int outputTokens) {
+        return ChatResponse.builder()
+                .aiMessage(AiMessage.from(text))
+                .tokenUsage(new TokenUsage(inputTokens, outputTokens))
+                .build();
     }
 
     @Test
     void validJsonResponse_parsedCorrectly() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta("{\"value\":\"hello\",\"count\":42}"),
-                new AgentEvent.InvocationComplete(10, 20, 0, 0, 0, 0.001, 500L, 400L, "sess-1", 1, false, null, null)));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                chatResponse("{\"value\":\"hello\",\"count\":42}", 10, 20));
         var request = new ClinicalAgentRequest<>("system", "user", TestResponse.class,
                 new TestResponse("fallback", 0), "test", "corr-1", null);
         var result = support.invoke(request);
@@ -49,9 +56,8 @@ class ClinicalAgentSupportTest {
 
     @Test
     void markdownFencedJson_extractedCorrectly() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta("Here is the result:\n```json\n{\"value\":\"hi\",\"count\":1}\n```\n"),
-                new AgentEvent.InvocationComplete(5, 10, 0, 0, 0, null, 200L, 150L, "sess-2", 1, false, null, null)));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                chatResponse("Here is the result:\n```json\n{\"value\":\"hi\",\"count\":1}\n```\n", 5, 10));
         var request = new ClinicalAgentRequest<>("system", "user", TestResponse.class,
                 new TestResponse("fallback", 0), "test", "corr-2", null);
         var result = support.invoke(request);
@@ -61,9 +67,8 @@ class ClinicalAgentSupportTest {
 
     @Test
     void malformedJson_returnsFallback() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta("not valid json at all"),
-                new AgentEvent.InvocationComplete(5, 10, 0, 0, 0, null, 200L, 150L, "sess-3", 1, false, null, null)));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                chatResponse("not valid json at all", 5, 10));
         var request = new ClinicalAgentRequest<>("system", "user", TestResponse.class,
                 new TestResponse("fallback", 0), "test", "corr-3", null);
         var result = support.invoke(request);
@@ -73,7 +78,8 @@ class ClinicalAgentSupportTest {
 
     @Test
     void emptyResponse_returnsFallback() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().empty());
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                ChatResponse.builder().aiMessage(AiMessage.from("")).build());
         var request = new ClinicalAgentRequest<>("system", "user", TestResponse.class,
                 new TestResponse("fallback", 0), "test", "corr-4", null);
         var result = support.invoke(request);
@@ -81,21 +87,9 @@ class ClinicalAgentSupportTest {
     }
 
     @Test
-    void invocationCompleteIsError_returnsFallback() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta("{\"value\":\"ok\",\"count\":1}"),
-                new AgentEvent.InvocationComplete(5, 10, 0, 0, 0, null, 200L, 150L, "sess-5", 1, true, null, null)));
-        var request = new ClinicalAgentRequest<>("system", "user", TestResponse.class,
-                new TestResponse("fallback", 0), "test", "corr-5", null);
-        var result = support.invoke(request);
-        assertTrue(result.fallbackUsed());
-        assertEquals("InvocationComplete.isError=true", result.failureReason());
-    }
-
-    @Test
     void exceptionDuringInvocation_returnsFallback() {
-        when(agentProvider.invoke(any())).thenReturn(
-                Multi.createFrom().failure(new RuntimeException("connection failed")));
+        when(chatModel.chat(any(ChatRequest.class))).thenThrow(
+                new RuntimeException("connection failed"));
         var request = new ClinicalAgentRequest<>("system", "user", TestResponse.class,
                 new TestResponse("fallback", 0), "test", "corr-6", null);
         var result = support.invoke(request);
@@ -104,18 +98,17 @@ class ClinicalAgentSupportTest {
     }
 
     @Test
-    void modelPassedToAgentSessionConfig() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta("{\"value\":\"ok\",\"count\":1}"),
-                new AgentEvent.InvocationComplete(5, 10, 0, 0, 0, null, 200L, 150L, "sess-7", 1, false, null, null)));
+    void modelPassedToChatRequest() {
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                chatResponse("{\"value\":\"ok\",\"count\":1}", 5, 10));
         var request = new ClinicalAgentRequest<>("system", "user", TestResponse.class,
                 new TestResponse("fallback", 0), "safety", "corr-7", null);
         support.invoke(request);
-        ArgumentCaptor<AgentSessionConfig> captor = ArgumentCaptor.forClass(AgentSessionConfig.class);
-        verify(agentProvider).invoke(captor.capture());
-        assertEquals("system", captor.getValue().systemPrompt());
-        assertEquals("user", captor.getValue().userPrompt());
-        assertEquals("corr-7", captor.getValue().correlationId());
+        ArgumentCaptor<ChatRequest> captor = ArgumentCaptor.forClass(ChatRequest.class);
+        verify(chatModel).chat(captor.capture());
+        var messages = captor.getValue().messages();
+        assertTrue(messages.stream().anyMatch(m -> m instanceof dev.langchain4j.data.message.SystemMessage sm && sm.text().equals("system")));
+        assertTrue(messages.stream().anyMatch(m -> m instanceof dev.langchain4j.data.message.UserMessage um && um.singleText().equals("user")));
     }
 
     @Test
@@ -137,9 +130,8 @@ class ClinicalAgentSupportTest {
 
     @Test
     void metricsModelSourcedFromConfig() {
-        when(agentProvider.invoke(any())).thenReturn(Multi.createFrom().items(
-                new AgentEvent.TextDelta("{\"value\":\"ok\",\"count\":1}"),
-                new AgentEvent.InvocationComplete(5, 10, 0, 0, 0, 0.002, 200L, 150L, "sess-8", 1, false, null, null)));
+        when(chatModel.chat(any(ChatRequest.class))).thenReturn(
+                chatResponse("{\"value\":\"ok\",\"count\":1}", 5, 10));
         var request = new ClinicalAgentRequest<>("system", "user", TestResponse.class,
                 new TestResponse("fallback", 0), "test", "corr-8", null);
         var result = support.invoke(request);
