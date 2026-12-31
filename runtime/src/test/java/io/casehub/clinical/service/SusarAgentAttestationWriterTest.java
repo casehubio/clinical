@@ -71,7 +71,7 @@ class SusarAgentAttestationWriterTest {
     @Test
     void approved_gate_writes_endorsed_with_human_attestor() {
         persistAe(susarCaseId);
-        writer.onApproved(new ActionGateApprovedEvent(susarCaseId, "default", 1L, null, "dr-smith", null));
+        writer.onApproved(new ActionGateApprovedEvent(susarCaseId, "default", 1L, null, "dr-smith", null, null));
         verify(ledgerEntryRepository).saveAttestation(
                 argThat(a ->
                         a.ledgerEntryId.equals(workerEntryId)
